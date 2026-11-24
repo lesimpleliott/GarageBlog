@@ -27,6 +27,8 @@ export const articles = mysqlTable("articles", {
     .notNull()
     .default("draft"), // Un nouvel article est un brouillon
   publishedAt: datetime("published_at"), // Date de publication : obligatoire si `published`, dans le futur = programmé
+  coverImageId: varchar("cover_image_id", { length: 36 }), // UUID de la cover (fichiers <uuid>-640/1280/1920.webp), null = cover par défaut
+  coverAlt: varchar("cover_alt", { length: 250 }), // Texte alternatif de la cover, null = alt vide
 });
 
 /** TYPE : Un article tel qu'il est lu dans la base. */

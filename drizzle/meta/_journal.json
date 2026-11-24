@@ -43,6 +43,13 @@
       "when": 1795083150595,
       "tag": "0005_cheerful_marvel_zombies",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1795553603781,
+      "tag": "0006_exotic_harrier",
+      "breakpoints": true
     }
   ]
 }
