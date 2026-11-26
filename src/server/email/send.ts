@@ -1,3 +1,7 @@
+// WARNING : Fonction interne au serveur.
+// Ne jamais ajouter `"use server"` à ce fichier, ni la ré-exporter depuis un fichier qui l'a :
+// n'importe qui pourrait alors envoyer des e-mails depuis le navigateur.
+
 import nodemailer from "nodemailer";
 
 type Email = {
@@ -24,9 +28,6 @@ const transporter = nodemailer.createTransport({
 /**
  * Envoie un e-mail depuis l'adresse `EMAIL_FROM`.
  * Hors production, rien n'est envoyé : l'e-mail est seulement affiché dans le terminal (liens compris).
- *
- * WARNING : Fonction interne au serveur.
- * Ne jamais ajouter `"use server"` à ce fichier, ni la ré-exporter depuis un fichier qui l'a : n'importe qui pourrait alors envoyer des e-mails depuis le navigateur.
  *
  * @param email - le destinataire, le sujet et le texte de l'e-mail
  */

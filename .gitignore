@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local notes
 /notes/
+
+# images envoyées en local (MEDIA_DIR)
+/public/media/
