@@ -1,16 +1,22 @@
 "use server";
 
+import { MAX_COVER_ALT_LENGTH } from "@/config/images";
 import { requireEditableArticle } from "@/server/articles/permissions";
 import { requireSession } from "@/server/auth/queries";
 import { db } from "@/server/db";
 import { type ArticleFields, articles } from "@/server/db/schema/articles";
+import {
+  CoverImageError,
+  deleteCoverImage,
+  saveCoverImage,
+} from "@/server/images/cover";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 /** Réponse renvoyée au formulaire : messages d'erreur et saisie à réafficher. */
 export type ArticleFormState = {
-  errors?: Partial<ArticleFields>;
+  errors?: Partial<ArticleFields> & { cover?: string };
   values?: ArticleFields;
 };
 
@@ -110,14 +116,52 @@ export async function createArticle(
   // Récupère la date de publication indiquée ou actuelle
   const rawPublishAt = formData.get("publishAt");
   const publishAt = typeof rawPublishAt === "string" ? rawPublishAt : undefined;
+  const publishedAt = intent === "publish" ? parsePublishDate(publishAt) : null;
 
-  // INSERT INTO articles (title, body, author_id, status, published_at) VALUES (...)
-  await db.insert(articles).values({
-    ...result.data,
-    authorId: session.user.id,
-    status: intent === "publish" ? "published" : "draft",
-    publishedAt: intent === "publish" ? parsePublishDate(publishAt) : null,
-  });
+  // Récupère l'image et la vérifie
+  const cover = formData.get("cover");
+  const hasCover = cover instanceof File && cover.size > 0;
+
+  // Texte alternatif : vide ou sans image = null
+  const rawCoverAlt = formData.get("coverAlt");
+  const coverAlt =
+    hasCover && typeof rawCoverAlt === "string"
+      ? rawCoverAlt.trim() || null
+      : null;
+  if (coverAlt && coverAlt.length > MAX_COVER_ALT_LENGTH) {
+    throw new Error("Texte alternatif trop long.");
+  }
+
+  // Enregistre l'image et retourne l'id
+  let coverImageId: string | null = null; // null = pas d'image
+  if (hasCover) {
+    try {
+      const buffer = Buffer.from(await cover.arrayBuffer());
+      coverImageId = await saveCoverImage(buffer);
+    } catch (error) {
+      // Erreur due au fichier : message affiché sous le champ, rien n'est écrit
+      if (error instanceof CoverImageError) {
+        return { errors: { cover: error.message }, values: result.data };
+      }
+      throw error; // Autre panne : on la laisse remonter
+    }
+  }
+
+  // INSERT INTO articles (title, body, author_id, status, published_at, cover_image_id, cover_alt) VALUES (...)
+  try {
+    await db.insert(articles).values({
+      ...result.data,
+      authorId: session.user.id,
+      status: intent === "publish" ? "published" : "draft",
+      publishedAt: publishedAt,
+      coverImageId: coverImageId,
+      coverAlt: coverAlt,
+    });
+  } catch (error) {
+    // L'article n'a pas été créé : on efface son image, puis on relance l'erreur d'origine
+    if (coverImageId) await deleteCoverImage(coverImageId);
+    throw error;
+  }
 
   // Rafraîchit la liste des articles et y renvoie l'utilisateur
   revalidatePath("/articles");

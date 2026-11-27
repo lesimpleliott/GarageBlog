@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  COVER_FORMATS,
+  MAX_COVER_ALT_LENGTH,
+  MAX_COVER_SIZE,
+} from "@/config/images";
 import type { ArticleFormState } from "@/server/articles/actions";
 import type { ArticleFields } from "@/server/db/schema/articles";
 import {
@@ -47,6 +52,10 @@ export default function ArticleForm({
   const [scheduledDate, setScheduledDate] = useState("");
   const isValidSchedule = isFutureDateValue(scheduledDate);
 
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const isCoverTooLarge = coverFile !== null && coverFile.size > MAX_COVER_SIZE;
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
   /**
    * Envoie le formulaire à la main, au lieu de `<form action>`.
    * Une action appelée à la main doit l'être dans une transition : c'est aussi ce qui met `pending` à jour.
@@ -66,6 +75,16 @@ export default function ArticleForm({
     }
   }
 
+  /** Retient le fichier choisi et met à jour son aperçu. */
+  function handleCoverChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    setCoverFile(file);
+
+    // Libère l'aperçu précédent, puis en crée un pour le nouveau fichier
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(file ? URL.createObjectURL(file) : null);
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -83,7 +102,7 @@ export default function ArticleForm({
           aria-describedby="title-error"
           className="rounded border bg-foreground-secondary/10 px-2 py-1"
         />
-        <span id="title-error" className="text-sm text-red-600">
+        <span id="title-error" className="text-sm text-red-600 italic">
           {state.errors?.title}
         </span>
       </label>
@@ -99,10 +118,57 @@ export default function ArticleForm({
           aria-describedby="body-error"
           className="rounded border bg-foreground-secondary/10 px-2 py-1"
         />
-        <span id="body-error" className="text-sm text-red-600">
+        <span id="body-error" className="text-sm text-red-600 italic">
           {state.errors?.body}
         </span>
       </label>
+
+      <label className="flex flex-col gap-1">
+        Image de couverture
+        <input
+          type="file"
+          accept={Object.values(COVER_FORMATS).join(",")}
+          name="cover"
+          onChange={handleCoverChange}
+          aria-invalid={isCoverTooLarge || Boolean(state.errors?.cover)}
+          aria-describedby="cover-error"
+          className="rounded border bg-foreground-secondary/10 px-2 py-1"
+        />
+        <span id="cover-error" className="text-sm text-red-600 italic">
+          {isCoverTooLarge
+            ? "Image trop lourde (10 Mo maximum)."
+            : state.errors?.cover}
+        </span>
+      </label>
+
+      {previewUrl && (
+        <>
+          <label className="flex flex-col gap-1">
+            Texte alternatif
+            <input
+              type="text"
+              name="coverAlt"
+              maxLength={MAX_COVER_ALT_LENGTH}
+              aria-describedby="cover-alt-hint"
+              className="rounded border bg-foreground-secondary/10 px-2 py-1"
+            />
+            <span
+              id="cover-alt-hint"
+              className="text-sm text-foreground-secondary"
+            >
+              Décris l&apos;image pour qui ne la voit pas. Laisse vide si elle
+              est purement décorative.
+            </span>
+          </label>
+
+          {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:), next/image n'apporte rien ici */}
+          <img
+            src={previewUrl}
+            alt="Aperçu de l'image de couverture"
+            className="max-h-64 w-fit rounded border"
+          />
+        </>
+      )}
 
       {mode === "create" ? (
         <section className="space-y-4">
@@ -135,7 +201,7 @@ export default function ArticleForm({
               />
             )}
             {isScheduled && !isValidSchedule && (
-              <span id="schedule-error" className="text-sm text-red-600">
+              <span id="schedule-error" className="text-sm text-red-600 italic">
                 La date doit être dans le futur.
               </span>
             )}
@@ -153,7 +219,9 @@ export default function ArticleForm({
               type="submit"
               name="intent"
               value="publish"
-              disabled={pending || (isScheduled && !isValidSchedule)}
+              disabled={
+                pending || (isScheduled && !isValidSchedule) || isCoverTooLarge
+              }
               className={clsx(
                 "min-w-32",
                 "cursor-pointer self-start rounded border px-3 py-1",
@@ -171,7 +239,7 @@ export default function ArticleForm({
               type="submit"
               name="intent"
               value="draft"
-              disabled={pending}
+              disabled={pending || isCoverTooLarge}
               className={clsx(
                 "min-w-32",
                 "cursor-pointer self-start rounded border px-3 py-1",
@@ -186,7 +254,7 @@ export default function ArticleForm({
       ) : (
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || isCoverTooLarge}
           className={clsx(
             "min-w-32",
             "cursor-pointer self-start rounded border px-3 py-1",

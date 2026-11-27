@@ -2,15 +2,17 @@
 // Ne jamais ajouter `"use server"` à ce fichier, ni la ré-exporter depuis un fichier qui l'a :
 // n'importe qui pourrait alors générer des images depuis le navigateur.
 
+import {
+  COVER_FORMATS,
+  COVER_QUALITY,
+  COVER_WIDTHS,
+  MAX_COVER_SIZE,
+} from "@/config/images";
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
-const WIDTHS = [640, 1280, 1920] as const; // Largeurs générées, en px
-const QUALITY = 80; // Qualité WebP
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // Taille max d'un fichier : 10 Mo
-const ALLOWED_FORMATS = ["jpeg", "png", "webp", "heif", "gif", "tiff"]; // Formats acceptés, tels que les nomme sharp (l'AVIF s'appelle "heif")
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // Forme exacte d'un UUID
 
@@ -30,19 +32,19 @@ function getMediaDir(): string {
 export class CoverImageError extends Error {}
 
 /**
- * Enregistre une image de cover : la vérifie, la convertit en WebP pour chaque largeur de `WIDTHS` (qualité `QUALITY`, sans agrandir),
+ * Enregistre une image de cover : la vérifie, la convertit en WebP pour chaque largeur de `COVER_WIDTHS` (qualité `COVER_QUALITY`, sans agrandir),
  * puis écrit les fichiers dans `<MEDIA_DIR>/<id>/<largeur>.webp`.
  * L'image est redressée selon son orientation EXIF et ses métadonnées (dont le GPS) sont supprimées. L'original n'est pas gardé.
  * Si une écriture échoue, le dossier de l'image est effacé : aucun fichier orphelin.
  *
  * @param buffer - le contenu du fichier envoyé
  * @returns l'id de l'image (UUID), à enregistrer en base
- * @throws {CoverImageError} si le fichier dépasse `MAX_FILE_SIZE`, n'est pas une image, ou n'est pas dans `ALLOWED_FORMATS` (message à afficher)
+ * @throws {CoverImageError} si le fichier dépasse `MAX_COVER_SIZE`, n'est pas une image, ou n'est pas dans `COVER_FORMATS` (message à afficher)
  * @throws {Error} pour toute autre panne (`MEDIA_DIR` manquant, écriture impossible…) : message à ne pas afficher
  */
 export async function saveCoverImage(buffer: Buffer): Promise<string> {
   // Taille : une simple comparaison, avant de faire travailler sharp
-  if (buffer.length > MAX_FILE_SIZE) {
+  if (buffer.length > MAX_COVER_SIZE) {
     throw new CoverImageError("Image trop lourde (10 Mo maximum).");
   }
 
@@ -55,17 +57,17 @@ export async function saveCoverImage(buffer: Buffer): Promise<string> {
   }
 
   // Format : sharp sait lire le SVG, c'est notre liste qui le refuse
-  if (!ALLOWED_FORMATS.includes(metadata.format)) {
+  if (!Object.keys(COVER_FORMATS).includes(metadata.format)) {
     throw new CoverImageError("Format non accepté.");
   }
 
   // 2. CONVERSION, tout en mémoire : si sharp échoue ici, rien n'a été écrit sur le disque
   const variants: { width: number; webp: Buffer }[] = []; // Une entrée par largeur
-  for (const width of WIDTHS) {
+  for (const width of COVER_WIDTHS) {
     const webp = await sharp(buffer) // part de l'image
       .rotate() // redresse selon l'étiquette EXIF
       .resize({ width, withoutEnlargement: true }) // largeur de la boucle, sans agrandir
-      .webp({ quality: QUALITY }) // convertit en WebP
+      .webp({ quality: COVER_QUALITY }) // convertit en WebP
       .toBuffer(); // donne le résultat EN MÉMOIRE (un Buffer)
 
     variants.push({ width, webp }); // ajoute { largeur, image } à la fin du tableau
