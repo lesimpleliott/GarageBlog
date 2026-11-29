@@ -115,7 +115,7 @@ export default function EditArticleBanner({
       className={clsx(
         className,
         "border-amber-500 bg-amber-500/30",
-        "mt-4 rounded-lg border px-2 py-2",
+        "rounded-lg border px-2 py-2",
         "text-sm text-amber-700 italic dark:text-amber-500",
       )}
     >

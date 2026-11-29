@@ -46,7 +46,7 @@ export function Pill({
     <span
       className={clsx(
         "px-2 py-0.5 text-xs",
-        "rounded-full border",
+        "h-fit w-fit rounded-full border",
         disabled && "cursor-not-allowed opacity-50",
         TONE_CLASSES[tone],
         className,

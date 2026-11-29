@@ -1,3 +1,4 @@
+import CoverImage from "@/components/CoverImage";
 import { Pill } from "@/components/Pill";
 import { getArticles } from "@/server/articles/queries";
 import { getSession } from "@/server/auth/queries";
@@ -23,17 +24,41 @@ export default async function ArticlesPage() {
 
           return (
             // ARTICLE
-            <li key={article.id} className="overflow-hidden rounded-lg border">
-              <Link href={`/articles/${article.id}`} className="block h-full">
-                {/* HEADER */}
-                <div className="border-b bg-foreground-secondary/20 px-3 py-2">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-title text-2xl leading-6">
-                      {article.title}
-                    </h2>
-                    {session && <Pill tone={status.tone} text={status.label} />}
+            <li
+              key={article.id}
+              className="overflow-hidden rounded-lg transition-transform hover:scale-102 hover:rotate-1"
+            >
+              <Link
+                href={`/articles/${article.id}`}
+                className="relative block w-full"
+              >
+                {/* COVER : décorative ici (alt null), le lien porte déjà le titre */}
+                <CoverImage
+                  id={article.coverImageId}
+                  alt={null}
+                  loading="lazy"
+                  sizes="(min-width: 1280px) 390px, (min-width: 1024px) calc((100vw - 112px) / 3), (min-width: 640px) calc((100vw - 96px) / 2), calc(100vw - 80px)"
+                  className="h-48"
+                />
+
+                {/* STATUT : fond opaque sous la pastille (semi-transparente), pour qu'elle reste lisible sur la photo */}
+                {session && (
+                  <div className="absolute top-4 right-4 flex rounded-full bg-background">
+                    <Pill tone={status.tone} text={status.label} />
                   </div>
-                  <p className="pt-1 text-xs text-foreground-secondary">
+                )}
+
+                {/* HEADER : titre et auteur sur la photo, en clair sur un dégradé sombre (même couleur dans les deux thèmes) */}
+                <div
+                  className={clsx(
+                    "absolute bottom-0 w-full px-6 pt-16 pb-4",
+                    "scrim-bottom text-[#f0f0f0]",
+                  )}
+                >
+                  <h2 className="font-title text-2xl leading-6">
+                    {article.title}
+                  </h2>
+                  <p className="pt-1 text-xs opacity-80">
                     Écrit par {article.authorName}{" "}
                     {article.publishedAt && (
                       <time dateTime={article.publishedAt.toISOString()}>
@@ -42,8 +67,6 @@ export default async function ArticlesPage() {
                     )}
                   </p>
                 </div>
-                {/* BODY */}
-                <p className="px-3 py-2">{article.body}</p>
               </Link>
             </li>
           );
@@ -53,9 +76,9 @@ export default async function ArticlesPage() {
         {session && (
           <li
             className={clsx(
-              "rounded-lg border border-dotted transition-colors",
+              "rounded-lg border border-dotted py-4 transition-colors",
               "border-foreground-secondary hover:border-foreground",
-              "hover:bg-foreground-secondary/20",
+              "col-span-3 hover:bg-foreground-secondary/20",
               "text-foreground-secondary hover:text-foreground",
             )}
           >

@@ -31,6 +31,20 @@
   @apply mx-auto w-full max-w-7xl px-10;
 }
 
+@utility scrim-bottom {
+  background-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.8) 5%,
+    rgb(0 0 0 / 0.59) 21%,
+    rgb(0 0 0 / 0.43) 36%,
+    rgb(0 0 0 / 0.31) 47%,
+    rgb(0 0 0 / 0.16) 65%,
+    rgb(0 0 0 / 0.06) 80%,
+    rgb(0 0 0 / 0.02) 91%,
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
 /*
  * Tableau de données : à poser sur la <table>.
  * Style commun (cadre, en-tête, cellules, séparations) ; le style propre à une colonne reste dans la page.
@@ -53,7 +67,7 @@
 }
 
 h1 {
-  @apply font-title text-4xl;
+  @apply font-title text-5xl;
 }
 h2 {
   @apply font-title text-2xl;
