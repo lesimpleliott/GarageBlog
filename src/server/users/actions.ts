@@ -3,7 +3,9 @@
 import { auth } from "@/server/auth";
 import { requireAdmin } from "@/server/auth/queries";
 import { db } from "@/server/db";
+import { articles } from "@/server/db/schema/articles";
 import { user } from "@/server/db/schema/auth";
+import { deleteCoverImage } from "@/server/images/cover";
 import { getUserIdsWithPassword } from "@/server/users/queries";
 import { isRole } from "@/utils/userRoles";
 import { isAPIError } from "better-auth/api";
@@ -232,6 +234,7 @@ export async function sendAccessLink(
  *  - Réservé aux admins : `requireAdmin()` renvoie vers `/login` ou une 404, et Better Auth vérifie à nouveau.
  *  - Refuse de supprimer son propre compte : seul un autre admin peut le faire.
  *  - Better Auth supprime aussi ses sessions et son mot de passe (`account`), et la base supprime ses articles (`onDelete: "cascade"`).
+ *  - Les covers de ses articles sont ensuite effacées du disque. Un échec est noté dans les logs sans bloquer : le compte est déjà supprimé.
  *  - Irréversible : la confirmation se fait avant, côté interface.
  *
  * @param userId - l'id du compte visé
@@ -245,12 +248,33 @@ export async function deleteUser(userId: string) {
     throw new Error("Impossible de supprimer son propre compte.");
   }
 
+  // Relève les covers de ses articles AVANT la suppression : après, la cascade les aura effacées de la base
+  // SELECT cover_image_id FROM articles WHERE author_id = ...
+  const userArticles = await db
+    .select({ coverImageId: articles.coverImageId })
+    .from(articles)
+    .where(eq(articles.authorId, userId));
+
+  console.log("------------ userArticles:", userArticles);
+
   // Supprime le compte `user` et ses `articles`, par la cascade de la base.
   // Les en-têtes portent le cookie : Better Auth vérifie que c'est un admin qui demande
   await auth.api.removeUser({
     headers: await headers(),
     body: { userId: userId },
   });
+
+  // Compte et articles supprimés : efface les covers une par une (try/catch dans la boucle, un échec n'arrête pas les suivantes)
+  for (const { coverImageId } of userArticles) {
+    if (!coverImageId) continue; // article sans cover : on passe au suivant
+    try {
+      console.log("------------ coverImageId:", coverImageId);
+      await deleteCoverImage(coverImageId);
+    } catch (error) {
+      // Dossier orphelin : noté dans les logs du serveur, sans bloquer l'admin
+      console.error("Cover non effacée :", coverImageId, error);
+    }
+  }
 
   // Rafraîchir la liste des comptes et celle des articles
   revalidatePath("/users");
