@@ -208,11 +208,21 @@ export async function updateArticle(
  * @param articleId - l'id de l'article, fixé par `.bind` dans la page de l'article
  */
 export async function deleteArticle(articleId: number) {
-  // Vérifie que l'article existe et que l'utilisateur a la permission d'édition de celui-ci
-  await requireEditableArticle(articleId);
+  // Vérifie que l'article existe et que l'utilisateur a la permission d'édition de celui-ci et renvoi l'id de l'image de couverture
+  const { coverImageId } = await requireEditableArticle(articleId);
 
   // DELETE FROM articles WHERE id = ...
   await db.delete(articles).where(eq(articles.id, articleId));
+
+  // L'article est supprimé : on efface sa cover (après la base)
+  if (coverImageId) {
+    try {
+      await deleteCoverImage(coverImageId);
+    } catch (error) {
+      // Échec : dossier orphelin, mais l'article est bien supprimé, donc on ne bloque pas l'utilisateur
+      console.error("Cover non effacée :", coverImageId, error);
+    }
+  }
 
   revalidatePath("/articles");
   redirect("/articles");

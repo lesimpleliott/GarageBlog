@@ -27,6 +27,7 @@ export const canEditArticle = (
  * Si la fonction rend la main, tout est vérifié.
  *
  * @param articleId - l'id de l'article dans le tableau `articles`
+ * @returns l'id de la cover de l'article (null s'il n'en a pas)
  */
 export async function requireEditableArticle(articleId: number) {
   // Vérifie qu'un utilisateur est connecté avant de continuer
@@ -37,9 +38,12 @@ export async function requireEditableArticle(articleId: number) {
     throw new Error("Article invalide.");
   }
 
-  // Récupère l'auteur de l'article `authorId`
+  // Récupère l'auteur de l'article `authorId` et l'id de l'image de couverture
   const [article] = await db
-    .select({ authorId: articles.authorId })
+    .select({
+      authorId: articles.authorId,
+      coverImageId: articles.coverImageId,
+    })
     .from(articles)
     .where(eq(articles.id, articleId));
 
@@ -52,4 +56,6 @@ export async function requireEditableArticle(articleId: number) {
   if (!canEditArticle(session.user, article)) {
     throw new Error("Action non autorisée.");
   }
+
+  return { coverImageId: article.coverImageId };
 }
