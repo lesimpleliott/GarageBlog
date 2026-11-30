@@ -1,7 +1,8 @@
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
+import { articles } from "@/server/db/schema/articles";
 import { account } from "@/server/db/schema/auth";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 
 /**
@@ -12,6 +13,7 @@ import { headers } from "next/headers";
  * @returns la liste des comptes, avec leur `role`, `email`, `name`...
  */
 export async function getUsers() {
+  // (équivalent, fait par Better Auth :) SELECT * FROM user ORDER BY name ASC
   const { users } = await auth.api.listUsers({
     headers: await headers(),
     query: { sortBy: "name", sortDirection: "asc" },
@@ -29,10 +31,28 @@ export async function getUsers() {
  * @returns les `id` des comptes avec mot de passe, dans un `Set` pour tester chaque ligne avec `.has(user.id)`
  */
 export async function getUserIdsWithPassword() {
+  // SELECT user_id FROM account WHERE provider_id = 'credential'
   const rows = await db
     .select({ userId: account.userId })
     .from(account)
     .where(eq(account.providerId, "credential"));
 
   return new Set(rows.map((row) => row.userId));
+}
+
+/**
+ * Compte les articles de chaque auteur, en une seule requête (tous status confondus).
+ * Un compte sans article n'apparaît pas dans le résultat : le traiter comme 0.
+ * Compte aussi les brouillons et les programmés : à ne jamais afficher à un visiteur (révélerait des articles cachés).
+ *
+ * @returns une ligne par auteur : `{ authorId, count }`
+ */
+export async function getArticleCountsByAuthor() {
+  // SELECT author_id, COUNT(*) FROM articles GROUP BY author_id
+  const rows = await db
+    .select({ authorId: articles.authorId, count: count() })
+    .from(articles)
+    .groupBy(articles.authorId);
+
+  return rows;
 }

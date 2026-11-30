@@ -6,17 +6,26 @@ import { Pill } from "@/components/Pill";
 import Tooltip from "@/components/Tooltip";
 import { requireAdmin } from "@/server/auth/queries";
 import { disableUser, enableUser, setUserRole } from "@/server/users/actions";
-import { getUserIdsWithPassword, getUsers } from "@/server/users/queries";
+import {
+  getArticleCountsByAuthor,
+  getUserIdsWithPassword,
+  getUsers,
+} from "@/server/users/queries";
 import { dateTimeFormatter } from "@/utils/date";
 import { isRole, ROLE_LABELS } from "@/utils/userRoles";
 import { getUserStatus, USER_STATUS } from "@/utils/userStatus";
 
 export default async function UsersPage() {
   const session = await requireAdmin();
-  const [allUsers, usersWithPassword] = await Promise.all([
+  const [allUsers, usersWithPassword, articleCounts] = await Promise.all([
     getUsers(),
     getUserIdsWithPassword(),
-  ]); // Évite d'avoir 2 `await` à la suite pour `getUsers` et `getUserIdsWithPassword`
+    getArticleCountsByAuthor(),
+  ]); // Évite d'avoir plusieurs `await` à la suite, un seul await pour les 3 fonctions en parallèle.
+
+  /** Nombre d'articles d'un compte (0 s'il n'en a aucun). */
+  const getArticleCount = (userId: string) =>
+    articleCounts.find((row) => row.authorId === userId)?.count ?? 0;
 
   return (
     <>
@@ -47,6 +56,9 @@ export default async function UsersPage() {
               </th>
               <th scope="col" className="text-center">
                 Statut
+              </th>
+              <th scope="col" className="text-center">
+                Articles
               </th>
               <th scope="col">Création</th>
               <th scope="col" className="text-center">
@@ -131,6 +143,11 @@ export default async function UsersPage() {
                         </button>
                       </form>
                     )}
+                  </td>
+
+                  {/* Nombre d'articles */}
+                  <td className="text-center text-foreground-secondary">
+                    {getArticleCount(user.id)}
                   </td>
 
                   {/* Date de création */}
