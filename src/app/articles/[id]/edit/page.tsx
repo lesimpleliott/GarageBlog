@@ -20,14 +20,19 @@ export default async function EditArticlePage({
   // Fonction de mise à jour d'un article
   const updateThisArticle = updateArticle.bind(null, article.id);
 
+  // URL de la cover actuelle, en 1280 px pour remplir le grand cadre ; null si l'article n'en a pas.
+  const currentCoverUrl = article.coverImageId
+    ? `${process.env.MEDIA_BASE_URL}/${article.coverImageId}/1280.webp`
+    : null;
+
   return (
     <>
-      <h1>Edit {article.title}</h1>
-
       <ArticleForm
         mode="edit"
         action={updateThisArticle}
         defaultValues={{ title: article.title, body: article.body }}
+        currentCoverUrl={currentCoverUrl}
+        currentCoverAlt={article.coverAlt}
       />
     </>
   );

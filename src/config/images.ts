@@ -14,5 +14,4 @@ export const COVER_FORMATS = {
   webp: "image/webp",
   heif: "image/avif",
   gif: "image/gif",
-  tiff: "image/tiff",
 };

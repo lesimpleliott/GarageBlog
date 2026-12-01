@@ -78,6 +78,17 @@ function parsePublishDate(publishAt: string | undefined): Date {
   return date;
 }
 
+/** Lit le texte alternatif envoyé (`coverAlt`) : vide = null. Lance une erreur s'il dépasse `MAX_COVER_ALT_LENGTH`. */
+function readCoverAlt(formData: FormData): string | null {
+  const rawCoverAlt = formData.get("coverAlt");
+  const coverAlt =
+    typeof rawCoverAlt === "string" ? rawCoverAlt.trim() || null : null;
+  if (coverAlt && coverAlt.length > MAX_COVER_ALT_LENGTH) {
+    throw new Error("Texte alternatif trop long.");
+  }
+  return coverAlt;
+}
+
 /**
  * Crée un article au nom de l'utilisateur connecté, puis renvoie vers la liste.
  *
@@ -91,7 +102,7 @@ function parsePublishDate(publishAt: string | undefined): Date {
  * Si la saisie est invalide, rien n'est écrit et les erreurs sont renvoyées au formulaire.
  *
  * @param _prevState - l'état précédent du formulaire, transmis par `useActionState` (inutilisé)
- * @param formData - les champs envoyés par le formulaire (`title`, `body`, `intent`, et `publishAt` en option)
+ * @param formData - les champs envoyés par le formulaire (`title`, `body`, `intent`, et en option `publishAt`, `cover`, `coverAlt`)
  * @returns les erreurs et la saisie à réafficher, si la saisie est invalide
  */
 export async function createArticle(
@@ -123,14 +134,7 @@ export async function createArticle(
   const hasCover = cover instanceof File && cover.size > 0;
 
   // Texte alternatif : vide ou sans image = null
-  const rawCoverAlt = formData.get("coverAlt");
-  const coverAlt =
-    hasCover && typeof rawCoverAlt === "string"
-      ? rawCoverAlt.trim() || null
-      : null;
-  if (coverAlt && coverAlt.length > MAX_COVER_ALT_LENGTH) {
-    throw new Error("Texte alternatif trop long.");
-  }
+  const coverAlt = hasCover ? readCoverAlt(formData) : null;
 
   // Enregistre l'image et retourne l'id
   let coverImageId: string | null = null; // null = pas d'image
@@ -171,29 +175,85 @@ export async function createArticle(
 /**
  * Modifie un article, puis renvoie vers la liste.
  *
+ * La cover suit une règle simple :
+ *  - un nouveau fichier (`cover`) : il remplace la cover actuelle ;
+ *  - sinon `removeCover` : la cover est retirée, avec son texte alternatif ;
+ *  - sinon : la cover actuelle est gardée, seul son texte alternatif peut changer.
+ * La nouvelle image est enregistrée avant la base (et effacée si la mise à jour échoue) ;
+ * l'ancienne est effacée après, sans bloquer l'utilisateur si ça échoue.
+ *
  * Réservé à l'auteur de l'article ou à un admin (`requireEditableArticle`) : sinon, lance une erreur.
- * Si la saisie est invalide, rien n'est écrit et les erreurs sont renvoyées au formulaire.
+ * Si la saisie ou le fichier est invalide, rien n'est écrit et les erreurs sont renvoyées au formulaire.
  *
  * @param articleId - l'id de l'article, fixé par `.bind` dans la page d'édition
  * @param _prevState - l'état précédent du formulaire, transmis par `useActionState` (inutilisé)
- * @param formData - les champs envoyés par le formulaire (`title`, `body`)
- * @returns les erreurs et la saisie à réafficher, si la saisie est invalide
+ * @param formData - les champs envoyés par le formulaire (`title`, `body`, et en option `cover`, `coverAlt`, `removeCover`)
+ * @returns les erreurs et la saisie à réafficher, si la saisie ou le fichier est invalide
  */
 export async function updateArticle(
   articleId: number,
   _prevState: ArticleFormState,
   formData: FormData,
 ): Promise<ArticleFormState> {
-  // Vérifie que l'article existe et que l'utilisateur a la permission d'édition de celui-ci
-  await requireEditableArticle(articleId);
+  // Vérifie que l'article existe et que l'utilisateur a la permission d'édition de celui-ci, et récupère sa cover actuelle
+  const { coverImageId: currentCoverImageId } =
+    await requireEditableArticle(articleId);
 
   const result = validateArticle(formData);
   if (!result.ok) {
     return result.state;
   }
 
+  // Ce que demande le formulaire : une nouvelle image, et/ou retirer la cover actuelle
+  const cover = formData.get("cover");
+  const hasNewCover = cover instanceof File && cover.size > 0;
+  const removeCover = formData.get("removeCover") === "1";
+
+  // Texte alternatif, lu AVANT d'enregistrer l'image : s'il est trop long, rien n'a encore été écrit
+  const rawCoverAlt = readCoverAlt(formData);
+
+  // Enregistre la nouvelle image, AVANT la base : en cas d'erreur due au fichier, rien n'est écrit
+  let newCoverImageId: string | null = null;
+  if (hasNewCover) {
+    try {
+      const buffer = Buffer.from(await cover.arrayBuffer());
+      newCoverImageId = await saveCoverImage(buffer);
+    } catch (error) {
+      // Erreur due au fichier : message affiché sous le champ
+      if (error instanceof CoverImageError) {
+        return { errors: { cover: error.message }, values: result.data };
+      }
+      throw error; // Autre panne : on la laisse remonter
+    }
+  }
+
+  // Image après l'enregistrement : la nouvelle, sinon aucune si retirée, sinon l'actuelle
+  const coverImageId =
+    newCoverImageId ?? (removeCover ? null : currentCoverImageId);
+  // Texte alternatif : sans image = null
+  const coverAlt = coverImageId ? rawCoverAlt : null;
+
   // UPDATE du tableau `articles`
-  await db.update(articles).set(result.data).where(eq(articles.id, articleId));
+  try {
+    await db
+      .update(articles)
+      .set({ ...result.data, coverImageId: coverImageId, coverAlt: coverAlt })
+      .where(eq(articles.id, articleId));
+  } catch (error) {
+    // L'article n'a pas été modifié : on efface la nouvelle image, puis on relance l'erreur d'origine
+    if (newCoverImageId) await deleteCoverImage(newCoverImageId);
+    throw error;
+  }
+
+  // L'ancienne cover n'est plus utilisée (remplacée ou retirée) : on efface son dossier, APRÈS la base
+  if (currentCoverImageId && currentCoverImageId !== coverImageId) {
+    try {
+      await deleteCoverImage(currentCoverImageId);
+    } catch (error) {
+      // Échec : dossier orphelin, mais l'article est bien modifié, donc on ne bloque pas l'utilisateur
+      console.error("Cover non effacée :", currentCoverImageId, error);
+    }
+  }
 
   // Rafraîchit la liste des articles et y renvoie l'utilisateur
   revalidatePath("/articles");

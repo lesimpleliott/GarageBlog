@@ -15,6 +15,7 @@ import sharp from "sharp";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // Forme exacte d'un UUID
+const MAX_COVER_SIZE_MB = MAX_COVER_SIZE / (1024 * 1024); // Taille max d'un fichier : 10 Mo
 
 sharp.concurrency(1); // Utilise un seul cœur pour le traitement des images
 
@@ -45,7 +46,9 @@ export class CoverImageError extends Error {}
 export async function saveCoverImage(buffer: Buffer): Promise<string> {
   // Taille : une simple comparaison, avant de faire travailler sharp
   if (buffer.length > MAX_COVER_SIZE) {
-    throw new CoverImageError("Image trop lourde (10 Mo maximum).");
+    throw new CoverImageError(
+      `Image trop lourde (${MAX_COVER_SIZE_MB} Mo maximum).`,
+    );
   }
 
   // Est-ce une image ? sharp lit le contenu (pas l'extension) et plante si ce n'en est pas une
