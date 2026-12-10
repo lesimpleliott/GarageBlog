@@ -2,6 +2,7 @@ import DeleteArticleButton from "@/blocks/articles/DeleteArticleButton";
 import EditArticleBanner from "@/blocks/articles/EditArticleBanner";
 import UnpublishArticleButton from "@/blocks/articles/UnpublishArticleButton";
 import CoverImage from "@/components/CoverImage";
+import MarkdownContent from "@/components/MarkdownContent";
 import { Pill } from "@/components/Pill";
 import { deleteArticle, unpublishArticle } from "@/server/articles/actions";
 import { canEditArticle } from "@/server/articles/permissions";
@@ -96,7 +97,8 @@ export default async function ArticlePage({
         />
       )}
 
-      <p className="mt-4">{article.body}</p>
+      {/* TEXTE */}
+      <MarkdownContent className="mt-4">{article.body}</MarkdownContent>
     </div>
   );
 }
