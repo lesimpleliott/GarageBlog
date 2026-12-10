@@ -90,7 +90,7 @@ function readCoverAlt(formData: FormData): string | null {
 }
 
 /**
- * Crée un article au nom de l'utilisateur connecté, puis renvoie vers la liste.
+ * Crée un article au nom de l'utilisateur connecté, puis renvoie vers sa page.
  *
  * Le bouton cliqué (`intent`) choisit le statut :
  *  - `draft` : brouillon, sans date de publication ;
@@ -152,28 +152,33 @@ export async function createArticle(
   }
 
   // INSERT INTO articles (title, body, author_id, status, published_at, cover_image_id, cover_alt) VALUES (...)
+  let articleId: number;
   try {
-    await db.insert(articles).values({
-      ...result.data,
-      authorId: session.user.id,
-      status: intent === "publish" ? "published" : "draft",
-      publishedAt: publishedAt,
-      coverImageId: coverImageId,
-      coverAlt: coverAlt,
-    });
+    const [inserted] = await db
+      .insert(articles)
+      .values({
+        ...result.data,
+        authorId: session.user.id,
+        status: intent === "publish" ? "published" : "draft",
+        publishedAt: publishedAt,
+        coverImageId: coverImageId,
+        coverAlt: coverAlt,
+      })
+      .$returningId(); // demande à Drizzle de renvoyer l'id créé par la base
+    articleId = inserted.id;
   } catch (error) {
     // L'article n'a pas été créé : on efface son image, puis on relance l'erreur d'origine
     if (coverImageId) await deleteCoverImage(coverImageId);
     throw error;
   }
 
-  // Rafraîchit la liste des articles et y renvoie l'utilisateur
+  // Rafraîchit la liste des articles et renvoie l'utilisateur vers l'article créé
   revalidatePath("/articles");
-  redirect("/articles");
+  redirect(`/articles/${articleId}`);
 }
 
 /**
- * Modifie un article, puis renvoie vers la liste.
+ * Modifie un article, puis renvoie vers sa page.
  *
  * La cover suit une règle simple :
  *  - un nouveau fichier (`cover`) : il remplace la cover actuelle ;
@@ -255,9 +260,10 @@ export async function updateArticle(
     }
   }
 
-  // Rafraîchit la liste des articles et y renvoie l'utilisateur
+  // Rafraîchit la liste des articles et la page de l'article, puis renvoie l'utilisateur vers l'article modifié
   revalidatePath("/articles");
-  redirect("/articles");
+  revalidatePath(`/articles/${articleId}`);
+  redirect(`/articles/${articleId}`);
 }
 
 /**
