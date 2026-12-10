@@ -187,6 +187,9 @@ export async function createArticle(
  * La nouvelle image est enregistrée avant la base (et effacée si la mise à jour échoue) ;
  * l'ancienne est effacée après, sans bloquer l'utilisateur si ça échoue.
  *
+ * Enregistre la date de modification (`updatedAt`). Seule cette action la met à jour :
+ * publier ou repasser en brouillon ne compte pas comme une modification.
+ *
  * Réservé à l'auteur de l'article ou à un admin (`requireEditableArticle`) : sinon, lance une erreur.
  * Si la saisie ou le fichier est invalide, rien n'est écrit et les erreurs sont renvoyées au formulaire.
  *
@@ -242,7 +245,12 @@ export async function updateArticle(
   try {
     await db
       .update(articles)
-      .set({ ...result.data, coverImageId: coverImageId, coverAlt: coverAlt })
+      .set({
+        ...result.data,
+        coverImageId: coverImageId,
+        coverAlt: coverAlt,
+        updatedAt: new Date(),
+      })
       .where(eq(articles.id, articleId));
   } catch (error) {
     // L'article n'a pas été modifié : on efface la nouvelle image, puis on relance l'erreur d'origine

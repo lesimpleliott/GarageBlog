@@ -29,6 +29,12 @@ export default async function ArticlePage({
   const statusKey = getArticleStatus(article);
   const status = ARTICLE_STATUS[statusKey];
 
+  // Sort les deux dates de l'article dans des constantes, pour que TypeScript suive les vérifications
+  const { publishedAt, updatedAt } = article;
+  // Modifié après sa publication (ou jamais publié) : sinon la correction fait partie de la version publiée
+  const isUpdated =
+    updatedAt !== null && (publishedAt === null || updatedAt > publishedAt);
+
   return (
     <div>
       {/* BARRE D'ÉDITION : statut et actions, pour l'auteur ou un admin */}
@@ -75,12 +81,17 @@ export default async function ArticlePage({
           {/* TITRE */}
           <h1>{article.title}</h1>
 
-          {/* Auteur et date de publication */}
+          {/* Auteur, date de publication et date de dernière mise à jour */}
           <p className="text-sm opacity-70">
             Écrit par <strong>{article.authorName}</strong>
-            {statusKey !== "draft" && article.publishedAt && (
-              <time dateTime={article.publishedAt.toISOString()}>
-                , publié le {dateTimeFormatter.format(article.publishedAt)}
+            {statusKey !== "draft" && publishedAt && (
+              <time dateTime={publishedAt.toISOString()}>
+                , publié le {dateTimeFormatter.format(publishedAt)}
+              </time>
+            )}{" "}
+            {isUpdated && (
+              <time className="italic" dateTime={updatedAt.toISOString()}>
+                (Dernière mise à jour : {dateTimeFormatter.format(updatedAt)})
               </time>
             )}
           </p>
@@ -92,7 +103,7 @@ export default async function ArticlePage({
         <EditArticleBanner
           articleId={article.id}
           status={statusKey}
-          publishedAt={article.publishedAt}
+          publishedAt={publishedAt}
           className="mt-4"
         />
       )}
