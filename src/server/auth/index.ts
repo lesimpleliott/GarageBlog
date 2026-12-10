@@ -1,3 +1,4 @@
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/config/auth";
 import { roles } from "@/server/auth/permissions";
 import { db } from "@/server/db";
 import * as authSchema from "@/server/db/schema/auth";
@@ -19,6 +20,8 @@ export const auth = betterAuth({
     disableSignUp: true,
     revokeSessionsOnPasswordReset: true, // Déconnecte toutes les sessions du compte après un changement de mot de passe
     resetPasswordTokenExpiresIn: 60 * 60 * 24, // 60s * 60min * 24h = 24 heures, pour le mot de passe oublié et l'invitation
+    minPasswordLength: MIN_PASSWORD_LENGTH, // Limites partagées avec le formulaire et `chooseNewPassword` (`src/config/auth.ts`)
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
     sendResetPassword: async ({ user, url }) => {
       // Détermine s'il s'agit d'une invitation `?invite=1` ou d'une réinitialisation
       const callbackURL = new URL(url).searchParams.get("callbackURL");

@@ -1,5 +1,6 @@
 "use client";
 
+import { MIN_PASSWORD_LENGTH } from "@/config/auth";
 import {
   chooseNewPassword,
   type ChooseNewPasswordFormState,
@@ -11,7 +12,7 @@ const initialState: ChooseNewPasswordFormState = {};
 
 /**
  * Formulaire de choix d'un nouveau mot de passe, sur la page `/reset-password` (lien reçu par e-mail).
- * Le mot de passe est saisi deux fois ; les contrôles (identiques, 8 caractères minimum, lien valide)
+ * Le mot de passe est saisi deux fois ; les contrôles (identiques, longueur entre `MIN_PASSWORD_LENGTH` et `MAX_PASSWORD_LENGTH`, lien valide)
  * sont faits côté serveur par `chooseNewPassword`, qui renvoie vers `/login` en cas de succès.
  *
  * @param token - le jeton de réinitialisation lu dans l'adresse par la page
@@ -37,7 +38,7 @@ export default function ChooseNewPasswordForm({ token }: { token: string }) {
             id="password-hint"
             className="text-xs text-foreground-secondary italic"
           >
-            (8 caractères minimum)
+            ({MIN_PASSWORD_LENGTH} caractères minimum)
           </span>
         </div>
         <input
@@ -46,7 +47,7 @@ export default function ChooseNewPasswordForm({ token }: { token: string }) {
           name="password"
           autoComplete="new-password"
           aria-describedby="password-hint"
-          minLength={8}
+          minLength={MIN_PASSWORD_LENGTH}
           required
           className="rounded border bg-foreground-secondary/10 px-2 py-1"
         />

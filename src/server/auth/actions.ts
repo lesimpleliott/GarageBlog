@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/config/auth";
 import { auth } from "@/server/auth";
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
@@ -101,9 +102,14 @@ export async function chooseNewPassword(
     };
   }
 
-  if (password.length < 8) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     return {
-      error: "Le mot de passe doit avoir au minimum 8 caractères.",
+      error: `Le mot de passe doit avoir au minimum ${MIN_PASSWORD_LENGTH} caractères.`,
+    };
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return {
+      error: `Le mot de passe doit avoir au maximum ${MAX_PASSWORD_LENGTH} caractères.`,
     };
   }
 
