@@ -17,6 +17,26 @@ export default async function ArticlesPage() {
     <>
       <h1 className="sr-only">Articles</h1>
 
+      {/* AJOUTER UN ARTICLE : hors de la grille, en tête de page pour être trouvé sans faire défiler la liste */}
+      {session && (
+        <Link
+          href="/articles/new"
+          className={clsx(
+            "mb-4 flex items-center justify-center gap-2 rounded-lg py-4",
+            "border border-dotted border-foreground-secondary hover:border-foreground",
+            "transition-colors hover:bg-foreground-secondary/20",
+            "text-foreground-secondary hover:text-foreground",
+          )}
+        >
+          <FontAwesomeIcon
+            icon={faPlus}
+            className="rounded-full border px-0.5 py-1"
+          />
+          <span className="font-title text-2xl">Créer un article</span>
+        </Link>
+      )}
+
+      {/* Colonnes de même largeur (minmax(0, 1fr)) : 1 sur mobile, 2 dès `sm`, 3 dès `lg` */}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {allArticles.map((article) => {
           const statusKey = getArticleStatus(article);
@@ -71,32 +91,6 @@ export default async function ArticlesPage() {
             </li>
           );
         })}
-
-        {/* AJOUTER UN ARTICLE */}
-        {session && (
-          <li
-            className={clsx(
-              "rounded-lg border border-dotted py-4 transition-colors",
-              "border-foreground-secondary hover:border-foreground",
-              "col-span-3 hover:bg-foreground-secondary/20",
-              "text-foreground-secondary hover:text-foreground",
-            )}
-          >
-            <Link
-              href="/articles/new"
-              className={clsx(
-                "h-full",
-                "flex items-center justify-center gap-2",
-              )}
-            >
-              <FontAwesomeIcon
-                icon={faPlus}
-                className="rounded-full border px-0.5 py-1"
-              />
-              <span className="font-title text-2xl">Créer un article</span>
-            </Link>
-          </li>
-        )}
       </ul>
     </>
   );
