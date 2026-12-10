@@ -1,6 +1,7 @@
 "use client";
 
 import CoverField from "@/blocks/articles/CoverField";
+import MarkdownContent from "@/components/MarkdownContent";
 import type { ArticleFormState } from "@/server/articles/actions";
 import type { ArticleFields } from "@/server/db/schema/articles";
 import {
@@ -54,8 +55,10 @@ export default function ArticleForm({
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduledDate, setScheduledDate] = useState("");
   const isValidSchedule = isFutureDateValue(scheduledDate);
-  // Titre tapé, gardé par React pour l'afficher en direct sur la cover (survit aussi à une erreur du serveur)
-  const [title, setTitle] = useState(defaultValues?.title ?? "");
+
+  const [isPreview, setIsPreview] = useState(false);
+  const [title, setTitle] = useState(defaultValues?.title ?? ""); // Titre tapé, gardé par React pour l'afficher en direct sur la cover
+  const [body, setBody] = useState(defaultValues?.body ?? ""); // Body tapé, gardé par React pour l'afficher en direct sur la preview MD
 
   /**
    * Envoie le formulaire à la main, au lieu de `<form action>`.
@@ -131,21 +134,49 @@ export default function ArticleForm({
             {state.errors?.title}
           </span>
         </label>
-        <label className="flex flex-col gap-1">
-          Texte
+        <div className="flex flex-col gap-1">
+          <div className="flex justify-between">
+            <label htmlFor="body">Texte (Markdown)</label>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPreview(!isPreview);
+              }}
+              className={clsx(
+                "flex cursor-pointer items-center rounded px-2 py-1 text-sm",
+                "border border-foreground-secondary bg-background hover:bg-foreground-secondary/85",
+              )}
+            >
+              {isPreview ? "Rédiger" : "Aperçu"}
+            </button>
+          </div>
           <textarea
+            id="body"
             name="body"
             required
             rows={10}
-            defaultValue={state.values?.body ?? defaultValues?.body}
+            onChange={(e) => setBody(e.target.value)}
+            value={body}
             aria-invalid={Boolean(state.errors?.body)}
             aria-describedby="body-error"
+            hidden={isPreview}
             className="rounded border bg-foreground-secondary/10 px-2 py-1"
           />
+
+          {isPreview && (
+            <MarkdownContent
+              className={clsx(
+                "flex-1 border-t",
+                !body && "text-foreground-secondary italic",
+              )}
+            >
+              {!body.trim() ? "Rien à afficher" : body}
+            </MarkdownContent>
+          )}
           <span id="body-error" className="text-sm text-red-600 italic">
             {state.errors?.body}
           </span>
-        </label>
+        </div>
       </fieldset>
 
       {mode === "create" ? (

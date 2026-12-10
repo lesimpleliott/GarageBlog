@@ -12,7 +12,7 @@ export default function MarkdownContent({
   className,
 }: MarkdownContentProps) {
   return (
-    <div className={clsx("prose dark:prose-invert", className)}>
+    <div className={clsx("prose max-w-none dark:prose-invert", className)}>
       <ReactMarkdown>{children}</ReactMarkdown>
     </div>
   );
