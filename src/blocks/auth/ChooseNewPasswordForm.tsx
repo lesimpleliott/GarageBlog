@@ -24,18 +24,33 @@ export default function ChooseNewPasswordForm({ token }: { token: string }) {
   );
 
   return (
-    <form action={formAction} className="mt-4 flex max-w-sm flex-col gap-4">
-      <label className="flex flex-col gap-1">
-        Nouveau mot de passe
+    <form
+      noValidate
+      action={formAction}
+      className="mt-4 flex max-w-sm flex-col gap-4"
+    >
+      <div className="flex flex-col gap-1">
+        {/* Aide à côté du <label>, pas dedans : elle décrit le champ (aria-describedby) sans faire partie de son nom */}
+        <div className="flex items-baseline gap-1">
+          <label htmlFor="password">Nouveau mot de passe</label>
+          <span
+            id="password-hint"
+            className="text-xs text-foreground-secondary italic"
+          >
+            (8 caractères minimum)
+          </span>
+        </div>
         <input
+          id="password"
           type="password"
           name="password"
           autoComplete="new-password"
+          aria-describedby="password-hint"
           minLength={8}
           required
           className="rounded border bg-foreground-secondary/10 px-2 py-1"
         />
-      </label>
+      </div>
 
       <label className="flex flex-col gap-1">
         Confirmer le nouveau mot de passe
